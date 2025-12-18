@@ -1,3 +1,4 @@
+import jieba
 from transformers import EncoderDecoderModel
 import torch
 import json
@@ -6,7 +7,7 @@ import json
 # 翻译函数
 def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
     model.eval()
-    tokens = list(sentence.strip())
+    tokens = jieba.cut(sentence.strip())
     src_ids = [src_vocab.get(t, 3) for t in tokens]
     src_ids = [1] + src_ids + [2]
     input_tensor = torch.tensor(src_ids).unsqueeze(0).to(device)  # Add batch dimension
@@ -23,12 +24,12 @@ def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
 
     output_ids = generated[0].cpu().numpy()
     translated = [tgt_vocab_inv.get(idx, '<unk>') for idx in output_ids if idx not in [0, 1, 2]]
-    return ' '.join(translated) if len(src_vocab) > 5000 else ' '.join(translated)
+    return ' '.join(translated)
 
 
 if __name__ == "__main__":
     device = torch.device("cpu")
-    model = EncoderDecoderModel.from_pretrained('./translation_model')
+    model = EncoderDecoderModel.from_pretrained('./translation_model_6')
 
     with open('./translation_model/ch_vocab.json', 'r', encoding='utf-8') as f:
         ch_vocab: dict[str, int] = json.load(f)

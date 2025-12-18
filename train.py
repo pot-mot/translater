@@ -4,20 +4,33 @@ import json
 import jieba
 import zhconv
 import torch
-from nltk.stem import PorterStemmer  # 添加词干提取器
 from torch.optim import AdamW
 from torch.utils.data import Dataset, DataLoader
 from transformers import EncoderDecoderModel, BertConfig, BertModel, BertLMHeadModel
 
 
-# 数据预处理和词汇表构建
-def build_vocab_ch_sim(lines: list[str], min_freq=1) -> dict[str, int]:
-    vocab = {'<pad>': 0, '<sos>': 1, '<eos>': 2, '<unk>': 3}
-    word_counts = {}
+def ch_lines_to_sentences(lines: list[str]) -> list[list[str]]:
+    sentences: list[list[str]] = []
     for line in lines:
         line = line.strip()
         line = zhconv.convert(line.strip(), 'zh-hans')  # 将输入文本转换为简体中文
-        tokens = (list(jieba.cut(line)))
+        sentences.append(list(jieba.cut(line)))
+    return sentences
+
+
+def en_lines_to_sentences(lines: list[str]) -> list[list[str]]:
+    sentences: list[list[str]] = []
+    for line in lines:
+        line = line.strip()
+        sentences.append(re.findall(r"[\w']+|[^a-zA-Z\s]", line.lower()))
+    return sentences
+
+
+# 数据预处理和词汇表构建
+def build_vocab_ch_sim(sentences: list[list[str]], min_freq=1) -> dict[str, int]:
+    vocab = {'<pad>': 0, '<sos>': 1, '<eos>': 2, '<unk>': 3}
+    word_counts = {}
+    for tokens in sentences:
         for token in tokens:
             word_counts[token] = word_counts.get(token, 0) + 1
 
@@ -29,16 +42,12 @@ def build_vocab_ch_sim(lines: list[str], min_freq=1) -> dict[str, int]:
     return vocab
 
 
-def build_vocab_en(lines: list[str], min_freq=1) -> dict[str, int]:
-    stemmer = PorterStemmer()
+def build_vocab_en(sentences: list[list[str]], min_freq=1) -> dict[str, int]:
     vocab = {'<pad>': 0, '<sos>': 1, '<eos>': 2, '<unk>': 3}
     word_counts = {}
-    for line in lines:
-        line = line.strip()
-        tokens = re.findall(r"[\w']+|[^a-zA-Z\s]", line.lower())
+    for tokens in sentences:
         for token in tokens:
-            stemmed_token = stemmer.stem(token)  # 提取词干
-            word_counts[stemmed_token] = word_counts.get(stemmed_token, 0) + 1
+            word_counts[token] = word_counts.get(token, 0) + 1
 
     idx = 4
     for word, count in word_counts.items():
@@ -50,27 +59,24 @@ def build_vocab_en(lines: list[str], min_freq=1) -> dict[str, int]:
 
 # 数据集类
 class TranslationDataset(Dataset):
-    def __init__(self, src_lines, tgt_lines, src_vocab, tgt_vocab, max_len=50):
-        self.src_lines = src_lines
-        self.tgt_lines = tgt_lines
+    def __init__(self, src_sentences: list[list[str]], tgt_sentences: list[list[str]], src_vocab, tgt_vocab, max_len=50):
+        self.src_sentences = src_sentences
+        self.tgt_sentences = tgt_sentences
         self.src_vocab = src_vocab
         self.tgt_vocab = tgt_vocab
         self.max_len = max_len
 
     def __len__(self):
-        return len(self.src_lines)
+        return len(self.src_sentences)
 
     def __getitem__(self, idx):
-        src_line = self.src_lines[idx].strip()
-        tgt_line = self.tgt_lines[idx].strip()
-
-        # 处理源语言（中文）
-        src_tokens = list(src_line)[:self.max_len]
+        # 处理源语言
+        src_tokens = self.src_sentences[idx][:self.max_len]
         src_ids = [self.src_vocab.get(t, 3) for t in src_tokens]
         src_ids = [1] + src_ids + [2]  # 添加<sos>和<eos>
 
-        # 处理目标语言（英文）
-        tgt_tokens = re.findall(r"[\w']+|[^a-zA-Z\s]", tgt_line.lower())[:self.max_len]
+        # 处理目标语言
+        tgt_tokens = self.tgt_sentences[idx][:self.max_len]
         tgt_ids = [self.tgt_vocab.get(t, 3) for t in tgt_tokens]
         tgt_ids = [1] + tgt_ids + [2]
 
@@ -166,7 +172,7 @@ def train(model, dataloader, optimizer, device, epochs=10):
 # 翻译函数
 def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
     model.eval()
-    tokens = list(sentence.strip())
+    tokens = jieba.cut(sentence.strip())
     src_ids = [src_vocab.get(t, 3) for t in tokens]
     src_ids = [1] + src_ids + [2]
     input_tensor = torch.tensor(src_ids).unsqueeze(0).to(device)  # Add batch dimension
@@ -191,7 +197,7 @@ if __name__ == "__main__":
     # 配置参数
     device = torch.device("cpu")
     BATCH_SIZE = 32
-    EPOCHS = 20
+    EPOCHS = 5
 
     ch_lines: list[str] = []
     en_lines: list[str] = []
@@ -204,14 +210,17 @@ if __name__ == "__main__":
     for line in lines:
         match = re.match(pattern, line.strip())
         if match:
-            english_sentence = match.group(1)
-            chinese_sentence = match.group(2)
-            en_lines.append(english_sentence)
-            ch_lines.append(chinese_sentence)
+            english_line = match.group(1)
+            chinese_line = match.group(2)
+            en_lines.append(english_line)
+            ch_lines.append(chinese_line)
 
-    # # 构建词汇表
-    # ch_vocab: dict[str, int] = build_vocab_ch_sim(ch_lines)
-    # en_vocab: dict[str, int] = build_vocab_en(en_lines)
+    ch_sentences = ch_lines_to_sentences(ch_lines)
+    en_sentences = en_lines_to_sentences(en_lines)
+
+    # 构建词汇表
+    # ch_vocab: dict[str, int] = build_vocab_ch_sim(ch_sentences)
+    # en_vocab: dict[str, int] = build_vocab_en(en_sentences)
     #
     # # 保存源语言和目标语言的词汇表
     # with open('./translation_model/ch_vocab.json', 'w', encoding='utf-8') as f:
@@ -227,21 +236,22 @@ if __name__ == "__main__":
         en_vocab: dict[str, int] = json.load(f)
 
     # 准备数据集
-    dataset = TranslationDataset(ch_lines, en_lines, ch_vocab, en_vocab)
+    dataset = TranslationDataset(ch_sentences, en_sentences, ch_vocab, en_vocab)
     dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, collate_fn=collate_fn)
 
     torch.set_num_threads(32)
 
     # 初始化模型
-    model = build_model(len(ch_vocab), len(en_vocab), device)
+    # model = build_model(len(ch_vocab), len(en_vocab), device)
+    model = EncoderDecoderModel.from_pretrained('./translation_model_5')
+    # 加载模型
     optimizer = AdamW(model.parameters(), lr=5e-4)
 
     # 训练模型
     train(model, dataloader, optimizer, device, epochs=EPOCHS)
 
     # 保存训练好的模型
-    model.save_pretrained('./translation_model')
-    print("模型已保存到 ./translation_model 目录")
+    model.save_pretrained('./translation_model_6')
 
     # 测试翻译
     test_sentences = [
