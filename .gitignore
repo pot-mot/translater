@@ -1,3 +1,5 @@
 .idea
 
 translation_model
+translation_model_*
+/wmt_zh_en_training_corpus.csv

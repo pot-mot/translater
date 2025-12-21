@@ -31,10 +31,10 @@ if __name__ == "__main__":
     device = torch.device("cpu")
     model = EncoderDecoderModel.from_pretrained('./translation_model_6')
 
-    with open('./translation_model/ch_vocab.json', 'r', encoding='utf-8') as f:
+    with open('./vocab/ch_vocab.json', 'r', encoding='utf-8') as f:
         ch_vocab: dict[str, int] = json.load(f)
 
-    with open('./translation_model/en_vocab.json', 'r', encoding='utf-8') as f:
+    with open('./vocab/en_vocab.json', 'r', encoding='utf-8') as f:
         en_vocab: dict[str, int] = json.load(f)
 
     ch_vocab_inv = {v: k for k, v in ch_vocab.items()}

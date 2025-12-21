@@ -199,51 +199,54 @@ if __name__ == "__main__":
     BATCH_SIZE = 32
     EPOCHS = 5
 
-    ch_lines: list[str] = []
-    en_lines: list[str] = []
-
-    with open('data.txt', 'r', encoding='utf-8') as f:
-        lines = f.readlines()
-
-    pattern = r'^(.*?)\t(.*?)(?:\t|$)'
-
-    for line in lines:
-        match = re.match(pattern, line.strip())
-        if match:
-            english_line = match.group(1)
-            chinese_line = match.group(2)
-            en_lines.append(english_line)
-            ch_lines.append(chinese_line)
-
-    ch_sentences = ch_lines_to_sentences(ch_lines)
-    en_sentences = en_lines_to_sentences(en_lines)
+    # ch_lines: list[str] = []
+    # en_lines: list[str] = []
+    #
+    # with open('data.txt', 'r', encoding='utf-8') as f:
+    #     lines = f.readlines()
+    #
+    # pattern = r'^(.*?)\t(.*?)(?:\t|$)'
+    #
+    # for line in lines:
+    #     match = re.match(pattern, line.strip())
+    #     if match:
+    #         english_line = match.group(1)
+    #         chinese_line = match.group(2)
+    #         en_lines.append(english_line)
+    #         ch_lines.append(chinese_line)
+    #
+    # ch_sentences = ch_lines_to_sentences(ch_lines)
+    # en_sentences = en_lines_to_sentences(en_lines)
 
     # 构建词汇表
     # ch_vocab: dict[str, int] = build_vocab_ch_sim(ch_sentences)
     # en_vocab: dict[str, int] = build_vocab_en(en_sentences)
     #
     # # 保存源语言和目标语言的词汇表
-    # with open('./translation_model/ch_vocab.json', 'w', encoding='utf-8') as f:
+    # with open('./vocab/ch_vocab.json', 'w', encoding='utf-8') as f:
     #     json.dump(ch_vocab, f, ensure_ascii=False, indent=2)
-    # with open('./translation_model/en_vocab.json', 'w', encoding='utf-8') as f:
+    # with open('./vocab/en_vocab.json', 'w', encoding='utf-8') as f:
     #     json.dump(en_vocab, f, ensure_ascii=False, indent=2)
 
     # 加载词汇表
-    with open('./translation_model/ch_vocab.json', 'r', encoding='utf-8') as f:
+    with open('./vocab/ch_vocab.json', 'r', encoding='utf-8') as f:
         ch_vocab: dict[str, int] = json.load(f)
-
-    with open('./translation_model/en_vocab.json', 'r', encoding='utf-8') as f:
+    with open('./vocab/en_vocab.json', 'r', encoding='utf-8') as f:
         en_vocab: dict[str, int] = json.load(f)
+    with open('./sentences/ch_sentences.json', 'r', encoding='utf-8') as f:
+        ch_sentences: list[list[str]] = json.load(f)
+    with open('./sentences/en_sentences.json', 'r', encoding='utf-8') as f:
+        en_sentences: list[list[str]] = json.load(f)
 
     # 准备数据集
     dataset = TranslationDataset(ch_sentences, en_sentences, ch_vocab, en_vocab)
     dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, collate_fn=collate_fn)
 
-    torch.set_num_threads(32)
+    torch.set_num_threads(24)
 
     # 初始化模型
-    # model = build_model(len(ch_vocab), len(en_vocab), device)
-    model = EncoderDecoderModel.from_pretrained('./translation_model_5')
+    model = build_model(len(ch_vocab), len(en_vocab), device)
+    # model = EncoderDecoderModel.from_pretrained('./translation_model_7')
     # 加载模型
     optimizer = AdamW(model.parameters(), lr=5e-4)
 
@@ -251,7 +254,7 @@ if __name__ == "__main__":
     train(model, dataloader, optimizer, device, epochs=EPOCHS)
 
     # 保存训练好的模型
-    model.save_pretrained('./translation_model_6')
+    model.save_pretrained('./translation_model_8')
 
     # 测试翻译
     test_sentences = [
