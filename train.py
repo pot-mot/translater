@@ -169,29 +169,6 @@ def train(model, dataloader, optimizer, device, epochs=10):
         print(f"Epoch {epoch + 1} | Loss: {total_loss / len(dataloader):.4f}")
 
 
-# 翻译函数
-def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
-    model.eval()
-    tokens = jieba.cut(sentence.strip())
-    src_ids = [src_vocab.get(t, 3) for t in tokens]
-    src_ids = [1] + src_ids + [2]
-    input_tensor = torch.tensor(src_ids).unsqueeze(0).to(device)  # Add batch dimension
-
-    generated = model.generate(
-        input_ids=input_tensor,
-        max_length=max_length,
-        decoder_start_token_id=1,  # <sos>
-        eos_token_id=2,  # <eos>
-        pad_token_id=0,  # <pad>
-        num_beams=5,
-        early_stopping=True
-    )
-
-    output_ids = generated[0].cpu().numpy()
-    translated = [tgt_vocab_inv.get(idx, '<unk>') for idx in output_ids if idx not in [0, 1, 2]]
-    return ' '.join(translated) if len(src_vocab) > 5000 else ' '.join(translated)
-
-
 # 主程序
 if __name__ == "__main__":
     # 配置参数
@@ -255,17 +232,3 @@ if __name__ == "__main__":
 
     # 保存训练好的模型
     model.save_pretrained('./translation_model_8')
-
-    # 测试翻译
-    test_sentences = [
-        "你好，世界！",
-        "今天天气真好",
-        "人工智能改变世界"
-    ]
-
-    ch_vocab_inv = {v: k for k, v in ch_vocab.items()}
-    en_vocab_inv = {v: k for k, v in en_vocab.items()}
-    for sent in test_sentences:
-        translation = translate(model, sent, ch_vocab, en_vocab_inv, device)
-        print(f"中文: {sent}")
-        print(f"翻译: {translation}\n")

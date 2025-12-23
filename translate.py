@@ -6,7 +6,6 @@ import json
 
 # 翻译函数
 def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
-    model.eval()
     tokens = jieba.cut(sentence.strip())
     src_ids = [src_vocab.get(t, 3) for t in tokens]
     src_ids = [1] + src_ids + [2]
@@ -29,7 +28,8 @@ def translate(model, sentence, src_vocab, tgt_vocab_inv, device, max_length=50):
 
 if __name__ == "__main__":
     device = torch.device("cpu")
-    model = EncoderDecoderModel.from_pretrained('./translation_model_6')
+    model = EncoderDecoderModel.from_pretrained('./translation_model')
+    model.eval()
 
     with open('./vocab/ch_vocab.json', 'r', encoding='utf-8') as f:
         ch_vocab: dict[str, int] = json.load(f)
